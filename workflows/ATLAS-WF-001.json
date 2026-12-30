@@ -1,0 +1,206 @@
+{
+  "name": "ATLAS-WF-001 — System Readiness",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.18.0.1:8765/health",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "GET Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "atlas-controller-api",
+          "name": "ATLAS Controller API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.18.0.1:8765/v1/status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "GET Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        700,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "atlas-controller-api",
+          "name": "ATLAS Controller API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.18.0.1:8765/v1/budget",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "GET Budget",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        940,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "atlas-controller-api",
+          "name": "ATLAS Controller API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const blockingReasons = [];\n\nfunction isPlainObject(val) {\n  return val !== null && typeof val === 'object' && !Array.isArray(val);\n}\n\nfunction isNonNegativeFiniteNumber(val) {\n  return typeof val === 'number' && Number.isFinite(val) && val >= 0;\n}\n\nfunction getNodeJson(nodeName) {\n  try {\n    const items = $(nodeName).all();\n    if (!items || items.length === 0) return undefined;\n    return items[0].json;\n  } catch (_err) {\n    return undefined;\n  }\n}\n\nfunction unwrapHttpResponse(raw, endpointLabel, malformedCode) {\n  if (raw === undefined || raw === null) {\n    blockingReasons.push(`controller_unavailable: ${endpointLabel} returned no data`);\n    return null;\n  }\n  if (!isPlainObject(raw)) {\n    blockingReasons.push(`${malformedCode}: response envelope is not an object`);\n    return null;\n  }\n  if (raw.error !== undefined) {\n    const msg = typeof raw.error === 'string'\n      ? raw.error\n      : (isPlainObject(raw.error) && typeof raw.error.message === 'string' ? raw.error.message : 'request_error');\n    blockingReasons.push(`controller_unavailable: ${endpointLabel} (${msg})`);\n    return null;\n  }\n  if (typeof raw.statusCode !== 'number' || !Number.isFinite(raw.statusCode)) {\n    blockingReasons.push(`${malformedCode}: missing or invalid HTTP statusCode`);\n    return null;\n  }\n  if (raw.statusCode === 401 || raw.statusCode === 403) {\n    blockingReasons.push(`controller_auth_failed: ${endpointLabel} (HTTP ${raw.statusCode})`);\n    return null;\n  }\n  if (raw.statusCode < 200 || raw.statusCode >= 300) {\n    blockingReasons.push(`controller_http_error: ${endpointLabel} (HTTP ${raw.statusCode})`);\n    return null;\n  }\n  if (!isPlainObject(raw.body)) {\n    blockingReasons.push(`${malformedCode}: response body is not a JSON object`);\n    return null;\n  }\n  return raw.body;\n}\n\n// 1. Evaluate GET /health\nlet executorHealthy = false;\nconst healthBody = unwrapHttpResponse(getNodeJson('GET Health'), '/health', 'malformed_health_response');\nif (healthBody !== null) {\n  if (typeof healthBody.status !== 'string') {\n    blockingReasons.push('malformed_health_response: status must be a string');\n  } else if (healthBody.status !== 'ok') {\n    blockingReasons.push(`executor_unhealthy: status=${healthBody.status}`);\n  } else {\n    executorHealthy = true;\n  }\n}\n\n// 2. Evaluate GET /v1/status\nlet resourcesOut = {\n  admission_passed: false,\n  ready: false,\n  memory_ok: false,\n  storage_ok: false,\n  available_memory_mib: null,\n  free_storage_mib: null\n};\nconst statusBody = unwrapHttpResponse(getNodeJson('GET Status'), '/v1/status', 'malformed_status_response');\nif (statusBody !== null) {\n  const hasValidTypes =\n    isNonNegativeFiniteNumber(statusBody.available_memory_mib) &&\n    isNonNegativeFiniteNumber(statusBody.free_storage_mib) &&\n    typeof statusBody.memory_ok === 'boolean' &&\n    typeof statusBody.storage_ok === 'boolean' &&\n    typeof statusBody.ready === 'boolean';\n\n  if (!hasValidTypes) {\n    blockingReasons.push('malformed_status_response: missing or invalid required status fields');\n  } else {\n    const memoryOk = statusBody.memory_ok;\n    const storageOk = statusBody.storage_ok;\n    const readyFlag = statusBody.ready;\n    const expectedReady = memoryOk && storageOk;\n\n    if (!memoryOk) {\n      blockingReasons.push('insufficient_memory');\n    }\n    if (!storageOk) {\n      blockingReasons.push('insufficient_storage');\n    }\n    if (readyFlag !== expectedReady) {\n      blockingReasons.push('inconsistent_resource_status');\n    }\n\n    resourcesOut = {\n      admission_passed: readyFlag && expectedReady,\n      ready: readyFlag,\n      memory_ok: memoryOk,\n      storage_ok: storageOk,\n      available_memory_mib: statusBody.available_memory_mib,\n      free_storage_mib: statusBody.free_storage_mib\n    };\n  }\n}\n\n// 3. Evaluate GET /v1/budget\nlet scheduledExecution = 'unknown';\nlet budgetOut = {\n  hourly_available: false,\n  daily_available: false,\n  no_active_execution: false,\n  hourly_limit: null,\n  hourly_used: null,\n  hourly_remaining: null,\n  daily_limit: null,\n  daily_used: null,\n  daily_remaining: null,\n  active_sessions: null,\n  max_concurrent_sessions: null,\n  advisory_only: true\n};\nconst budgetBody = unwrapHttpResponse(getNodeJson('GET Budget'), '/v1/budget', 'malformed_budget_response');\nif (budgetBody !== null) {\n  if (typeof budgetBody.scheduled_execution === 'boolean') {\n    scheduledExecution = budgetBody.scheduled_execution;\n  }\n\n  const hasValidTypes =\n    isNonNegativeFiniteNumber(budgetBody.hourly_limit) &&\n    isNonNegativeFiniteNumber(budgetBody.hourly_used) &&\n    isNonNegativeFiniteNumber(budgetBody.hourly_remaining) &&\n    isNonNegativeFiniteNumber(budgetBody.daily_limit) &&\n    isNonNegativeFiniteNumber(budgetBody.daily_used) &&\n    isNonNegativeFiniteNumber(budgetBody.daily_remaining) &&\n    isNonNegativeFiniteNumber(budgetBody.active_sessions) &&\n    isNonNegativeFiniteNumber(budgetBody.max_concurrent_sessions) &&\n    typeof budgetBody.scheduled_execution === 'boolean';\n\n  if (!hasValidTypes) {\n    blockingReasons.push('malformed_budget_response: missing or invalid required budget fields');\n  } else {\n    const hourlyConsistent = budgetBody.hourly_used + budgetBody.hourly_remaining === budgetBody.hourly_limit;\n    const dailyConsistent = budgetBody.daily_used + budgetBody.daily_remaining === budgetBody.daily_limit;\n    const concurrencyConsistent = budgetBody.max_concurrent_sessions >= 1 &&\n      budgetBody.active_sessions <= budgetBody.max_concurrent_sessions;\n\n    if (!hourlyConsistent || !dailyConsistent || !concurrencyConsistent) {\n      blockingReasons.push('inconsistent_budget_counters');\n    }\n\n    const hourlyAvailable = budgetBody.hourly_remaining > 0;\n    const dailyAvailable = budgetBody.daily_remaining > 0;\n    const noActiveExecution = budgetBody.active_sessions === 0;\n\n    if (!hourlyAvailable) {\n      blockingReasons.push('hourly_budget_exhausted');\n    }\n    if (!dailyAvailable) {\n      blockingReasons.push('daily_budget_exhausted');\n    }\n    if (!noActiveExecution) {\n      blockingReasons.push('active_execution_in_progress');\n    }\n\n    budgetOut = {\n      hourly_available: hourlyAvailable && hourlyConsistent,\n      daily_available: dailyAvailable && dailyConsistent,\n      no_active_execution: noActiveExecution && concurrencyConsistent,\n      hourly_limit: budgetBody.hourly_limit,\n      hourly_used: budgetBody.hourly_used,\n      hourly_remaining: budgetBody.hourly_remaining,\n      daily_limit: budgetBody.daily_limit,\n      daily_used: budgetBody.daily_used,\n      daily_remaining: budgetBody.daily_remaining,\n      active_sessions: budgetBody.active_sessions,\n      max_concurrent_sessions: budgetBody.max_concurrent_sessions,\n      advisory_only: true\n    };\n  }\n}\n\nconst inferenceReady = executorHealthy &&\n  resourcesOut.admission_passed === true &&\n  budgetOut.hourly_available === true &&\n  budgetOut.daily_available === true &&\n  budgetOut.no_active_execution === true &&\n  blockingReasons.length === 0;\n\nreturn [{\n  json: {\n    system: 'ATLAS',\n    workflow_id: 'ATLAS-WF-001',\n    schema_version: '1.0.0',\n    timestamp: new Date().toISOString(),\n    status: inferenceReady ? 'ready' : 'not_ready',\n    inference_ready: inferenceReady,\n    executor_healthy: executorHealthy,\n    resources: resourcesOut,\n    budget: budgetOut,\n    scheduled_execution: scheduledExecution,\n    blocking_reasons: blockingReasons,\n    inference_consumed: 0\n  }\n}];"
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Evaluate Readiness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "GET Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "GET Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Health": {
+      "main": [
+        [
+          {
+            "node": "GET Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Status": {
+      "main": [
+        [
+          {
+            "node": "GET Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Budget": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

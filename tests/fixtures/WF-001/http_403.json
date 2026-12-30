@@ -1,0 +1,27 @@
+{
+  "name": "HTTP 403 forbidden",
+  "health": {
+    "statusCode": 403,
+    "body": { "error": "Forbidden" }
+  },
+  "status": {
+    "statusCode": 403,
+    "body": { "error": "Forbidden" }
+  },
+  "budget": {
+    "statusCode": 403,
+    "body": { "error": "Forbidden" }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "controller_auth_failed",
+      "controller_auth_failed",
+      "controller_auth_failed"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}

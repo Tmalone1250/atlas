@@ -1,0 +1,42 @@
+{
+  "name": "Healthy system with available budget",
+  "health": {
+    "statusCode": 200,
+    "body": {
+      "status": "ok",
+      "extra_field_permitted": true
+    }
+  },
+  "status": {
+    "statusCode": 200,
+    "body": {
+      "available_memory_mib": 1008,
+      "free_storage_mib": 5877,
+      "memory_ok": true,
+      "storage_ok": true,
+      "ready": true
+    }
+  },
+  "budget": {
+    "statusCode": 200,
+    "body": {
+      "hourly_limit": 2,
+      "hourly_used": 1,
+      "hourly_remaining": 1,
+      "daily_limit": 5,
+      "daily_used": 1,
+      "daily_remaining": 4,
+      "active_sessions": 0,
+      "max_concurrent_sessions": 1,
+      "scheduled_execution": false
+    }
+  },
+  "expected": {
+    "status": "ready",
+    "inference_ready": true,
+    "executor_healthy": true,
+    "blocking_reasons": [],
+    "scheduled_execution": false,
+    "inference_consumed": 0
+  }
+}

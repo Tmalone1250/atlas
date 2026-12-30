@@ -1,0 +1,30 @@
+{
+  "name": "Request timeout",
+  "health": {
+    "error": {
+      "message": "ETIMEDOUT: Request timed out after 5000ms"
+    }
+  },
+  "status": {
+    "error": {
+      "message": "ETIMEDOUT: Request timed out after 5000ms"
+    }
+  },
+  "budget": {
+    "error": {
+      "message": "ETIMEDOUT: Request timed out after 5000ms"
+    }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "controller_unavailable",
+      "controller_unavailable",
+      "controller_unavailable"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}

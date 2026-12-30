@@ -1,0 +1,27 @@
+{
+  "name": "HTTP 401 unauthorized",
+  "health": {
+    "statusCode": 401,
+    "body": { "error": "Unauthorized" }
+  },
+  "status": {
+    "statusCode": 401,
+    "body": { "error": "Unauthorized" }
+  },
+  "budget": {
+    "statusCode": 401,
+    "body": { "error": "Unauthorized" }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "controller_auth_failed",
+      "controller_auth_failed",
+      "controller_auth_failed"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}

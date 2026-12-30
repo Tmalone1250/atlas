@@ -1,0 +1,41 @@
+{
+  "name": "Hourly budget exhausted",
+  "health": {
+    "statusCode": 200,
+    "body": {
+      "status": "ok"
+    }
+  },
+  "status": {
+    "statusCode": 200,
+    "body": {
+      "available_memory_mib": 1008,
+      "free_storage_mib": 5877,
+      "memory_ok": true,
+      "storage_ok": true,
+      "ready": true
+    }
+  },
+  "budget": {
+    "statusCode": 200,
+    "body": {
+      "hourly_limit": 2,
+      "hourly_used": 2,
+      "hourly_remaining": 0,
+      "daily_limit": 5,
+      "daily_used": 2,
+      "daily_remaining": 3,
+      "active_sessions": 0,
+      "max_concurrent_sessions": 1,
+      "scheduled_execution": false
+    }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": true,
+    "blocking_reasons": ["hourly_budget_exhausted"],
+    "scheduled_execution": false,
+    "inference_consumed": 0
+  }
+}

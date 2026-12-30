@@ -1,0 +1,31 @@
+{
+  "name": "Malformed endpoint response",
+  "health": {
+    "statusCode": 200,
+    "body": {
+      "unexpected": "payload"
+    }
+  },
+  "status": {
+    "statusCode": 200,
+    "body": "<html>502 Bad Gateway</html>"
+  },
+  "budget": {
+    "statusCode": 200,
+    "body": {
+      "hourly_remaining": "not-a-number"
+    }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "malformed_health_response",
+      "malformed_status_response",
+      "malformed_budget_response"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}

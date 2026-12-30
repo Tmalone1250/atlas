@@ -1,0 +1,38 @@
+{
+  "name": "Undocumented aliases without authoritative fields",
+  "health": {
+    "statusCode": 200,
+    "body": {
+      "executor": { "status": "ok" },
+      "executor_healthy": true
+    }
+  },
+  "status": {
+    "statusCode": 200,
+    "body": {
+      "admission_passed": true,
+      "disk_ok": true,
+      "memory_available_mb": 1008
+    }
+  },
+  "budget": {
+    "statusCode": 200,
+    "body": {
+      "hourly_remaining": 2,
+      "daily_remaining": 5,
+      "active_executions": 0
+    }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "malformed_health_response",
+      "malformed_status_response",
+      "malformed_budget_response"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}

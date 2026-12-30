@@ -1,0 +1,30 @@
+{
+  "name": "Unavailable controller",
+  "health": {
+    "error": {
+      "message": "connect ECONNREFUSED 172.18.0.1:8765"
+    }
+  },
+  "status": {
+    "error": {
+      "message": "connect ECONNREFUSED 172.18.0.1:8765"
+    }
+  },
+  "budget": {
+    "error": {
+      "message": "connect ECONNREFUSED 172.18.0.1:8765"
+    }
+  },
+  "expected": {
+    "status": "not_ready",
+    "inference_ready": false,
+    "executor_healthy": false,
+    "blocking_reasons_prefix": [
+      "controller_unavailable",
+      "controller_unavailable",
+      "controller_unavailable"
+    ],
+    "scheduled_execution": "unknown",
+    "inference_consumed": 0
+  }
+}
